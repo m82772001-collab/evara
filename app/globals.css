@@ -1,0 +1,79 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Playfair+Display:wght@400;500;600&display=swap");
+
+:root {
+  --evara-black: #050505;
+  --evara-obsidian: #0b0b0d;
+  --evara-white: #f8f8f8;
+  --evara-platinum: #c8c8c8;
+  --evara-silver: #e5e5e5;
+  --evara-champagne: #d6b36a;
+  --evara-titanium: #111111;
+}
+
+html { scroll-behavior: smooth; }
+
+body {
+  background-color: var(--evara-black);
+  color: var(--evara-white);
+  font-family: "Inter", Helvetica Neue, Helvetica, Arial, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: hidden;
+}
+
+.font-editorial {
+  font-family: "Playfair Display", Georgia, Cambria, "Times New Roman", serif;
+}
+
+.glass {
+  background: rgba(11, 11, 13, 0.72);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(200, 200, 200, 0.1);
+}
+
+.glass-light {
+  background: rgba(248, 248, 248, 0.03);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border: 1px solid rgba(200, 200, 200, 0.08);
+}
+
+.metallic-edge {
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px rgba(200, 200, 200, 0.06);
+}
+
+.btn-primary {
+  @apply inline-flex items-center justify-center rounded-full bg-evara-white px-8 py-3.5 text-sm font-medium tracking-wide text-evara-black transition-all duration-300 hover:bg-evara-silver active:scale-[0.98];
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center rounded-full border border-evara-platinum/25 bg-transparent px-8 py-3.5 text-sm font-medium tracking-wide text-evara-platinum transition-all duration-300 hover:border-evara-platinum/50 hover:text-evara-white active:scale-[0.98];
+}
+
+.btn-champagne {
+  @apply inline-flex items-center justify-center rounded-full border border-evara-champagne/40 px-8 py-3.5 text-sm font-medium tracking-wide text-evara-champagne transition-all duration-300 hover:bg-evara-champagne/10 active:scale-[0.98];
+}
+
+::-webkit-scrollbar { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background: #444; }
+
+::selection {
+  background: rgba(214, 179, 106, 0.22);
+  color: #f8f8f8;
+}
+
+:focus-visible {
+  outline: 1px solid rgba(200, 200, 200, 0.4);
+  outline-offset: 3px;
+}
+
+img { max-width: 100%; height: auto; }

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getStripe } from "@/integrations/stripe/client";
+import { createAdminClient } from "@/lib/supabase/admin";
 import Stripe from "stripe";
 
 /**
@@ -32,8 +33,54 @@ export async function POST(req: NextRequest) {
   switch (event.type) {
     case "checkout.session.completed": {
       const session = event.data.object as Stripe.Checkout.Session;
-      // TODO: Update order status to 'paid' in Supabase
-      // using session.metadata.productId / session.id
+      const productId = session.metadata?.productId;
+
+      try {
+        if (process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+          const admin = createAdminClient();
+
+          const { data: order, error: orderError } = await admin
+            .from("evara_orders")
+            .upsert(
+              {
+                stripe_session_id: session.id,
+                stripe_payment_intent:
+                  typeof session.payment_intent === "string" ? session.payment_intent : null,
+                customer_email: session.customer_email ?? session.customer_details?.email ?? null,
+                status: "paid",
+                amount_total: session.amount_total ? session.amount_total / 100 : null,
+                currency: session.currency?.toUpperCase() ?? "USD",
+                metadata: session.metadata ?? {},
+              },
+              { onConflict: "stripe_session_id" }
+            )
+            .select("id")
+            .single();
+
+          if (orderError) throw orderError;
+
+          if (order && productId) {
+            const { data: product } = await admin
+              .from("evara_products")
+              .select("id, name, retail_price")
+              .eq("id", productId)
+              .maybeSingle();
+
+            if (product) {
+              await admin.from("evara_order_items").insert({
+                order_id: order.id,
+                product_id: product.id,
+                product_name: product.name,
+                quantity: 1,
+                unit_price: product.retail_price,
+              });
+            }
+          }
+        }
+      } catch (err) {
+        console.error("[stripe webhook] failed to persist order", err);
+      }
+
       console.log("[stripe] payment confirmed", session.id);
       break;
     }

@@ -1,16 +1,19 @@
 import Link from "next/link";
-import { CATEGORIES, PRODUCTS } from "@/lib/products";
+import { getCategories, getProductsByCategoryAsync } from "@/lib/products";
 import { formatPrice } from "@/lib/utils";
 
-export default function StorePage({
+export const revalidate = 60;
+
+export default async function StorePage({
   searchParams,
 }: {
   searchParams: { category?: string; filter?: string };
 }) {
   const category = searchParams.category;
-  const products = category
-    ? PRODUCTS.filter((p) => p.categorySlug === category)
-    : PRODUCTS;
+  const [categories, products] = await Promise.all([
+    getCategories(),
+    getProductsByCategoryAsync(category),
+  ]);
 
   return (
     <div className="min-h-screen bg-evara-black">
@@ -38,7 +41,7 @@ export default function StorePage({
           >
             All
           </Link>
-          {CATEGORIES.slice(0, 8).map((cat) => (
+          {categories.slice(0, 8).map((cat) => (
             <Link
               key={cat.slug}
               href={`/store?category=${cat.slug}`}

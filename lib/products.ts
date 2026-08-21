@@ -1,11 +1,138 @@
 import type { EvaraProduct, EvaraCategory } from "@/types/product";
+import { createPublicClient } from "@/lib/supabase/public";
 
 /**
- * Internal product catalog.
- * In production this will be populated from Supabase / CJ → EvaraProduct mapping.
- * No supplier cost or credentials are ever exposed.
+ * Product data layer.
+ * Reads live from Supabase (evara_categories / evara_products) when
+ * NEXT_PUBLIC_SUPABASE_URL is configured. Falls back to the mock
+ * catalog below so `npm run dev` still works with zero setup.
+ * No supplier cost or credentials are ever exposed to the client.
  */
-export const CATEGORIES: EvaraCategory[] = [
+
+function hasSupabaseEnv() {
+  return Boolean(
+    process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+  );
+}
+
+// Row shape from public.evara_products
+interface EvaraProductRow {
+  id: string;
+  slug: string;
+  name: string;
+  short_description: string | null;
+  description: string | null;
+  retail_price: number;
+  compare_at_price: number | null;
+  currency: string;
+  category_slug: string | null;
+  inventory_status: EvaraProduct["inventoryStatus"];
+  shipping_information: string | null;
+  rating: number | null;
+  review_count: number | null;
+  featured: boolean;
+  features: string[] | null;
+  specifications: Record<string, string> | null;
+  images: string[] | null;
+}
+
+interface EvaraCategoryRow {
+  id: string;
+  name: string;
+  slug: string;
+}
+
+function mapProductRow(row: EvaraProductRow, categoryName: string): EvaraProduct {
+  return {
+    id: row.id,
+    slug: row.slug,
+    name: row.name,
+    shortDescription: row.short_description ?? "",
+    description: row.description ?? "",
+    retailPrice: Number(row.retail_price),
+    compareAtPrice: row.compare_at_price ? Number(row.compare_at_price) : undefined,
+    currency: row.currency,
+    images: row.images ?? [],
+    category: categoryName,
+    categorySlug: row.category_slug ?? "",
+    inventoryStatus: row.inventory_status,
+    shippingInformation: row.shipping_information ?? undefined,
+    rating: row.rating ?? undefined,
+    reviewCount: row.review_count ?? undefined,
+    featured: row.featured,
+    features: row.features ?? undefined,
+    specifications: row.specifications ?? undefined,
+  };
+}
+
+export async function getCategories(): Promise<EvaraCategory[]> {
+  if (!hasSupabaseEnv()) return MOCK_CATEGORIES;
+
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .from("evara_categories")
+    .select("id, name, slug")
+    .order("sort_order", { ascending: true });
+
+  if (error || !data) return MOCK_CATEGORIES;
+
+  return (data as EvaraCategoryRow[]).map((c) => ({
+    id: c.id,
+    name: c.name,
+    slug: c.slug,
+  }));
+}
+
+export async function getAllProducts(): Promise<EvaraProduct[]> {
+  if (!hasSupabaseEnv()) return MOCK_PRODUCTS;
+
+  const supabase = createPublicClient();
+  const [{ data: products, error }, categories] = await Promise.all([
+    supabase.from("evara_products").select("*").order("created_at", { ascending: false }),
+    getCategories(),
+  ]);
+
+  if (error || !products) return MOCK_PRODUCTS;
+
+  const categoryMap = new Map(categories.map((c) => [c.slug, c.name]));
+  return (products as EvaraProductRow[]).map((row) =>
+    mapProductRow(row, categoryMap.get(row.category_slug ?? "") ?? "")
+  );
+}
+
+export async function getProductBySlugAsync(slug: string): Promise<EvaraProduct | undefined> {
+  if (!hasSupabaseEnv()) return MOCK_PRODUCTS.find((p) => p.slug === slug);
+
+  const supabase = createPublicClient();
+  const { data, error } = await supabase
+    .from("evara_products")
+    .select("*")
+    .eq("slug", slug)
+    .maybeSingle();
+
+  if (error || !data) return undefined;
+
+  const categories = await getCategories();
+  const categoryName = categories.find((c) => c.slug === data.category_slug)?.name ?? "";
+  return mapProductRow(data as EvaraProductRow, categoryName);
+}
+
+export async function getProductsByCategoryAsync(categorySlug?: string): Promise<EvaraProduct[]> {
+  const all = await getAllProducts();
+  if (!categorySlug) return all;
+  return all.filter((p) => p.categorySlug === categorySlug);
+}
+
+export async function getFeaturedProductsAsync(): Promise<EvaraProduct[]> {
+  const all = await getAllProducts();
+  return all.filter((p) => p.featured);
+}
+
+// ---------------------------------------------------------------------------
+// Mock fallback catalog (used only when Supabase env vars are not set)
+// ---------------------------------------------------------------------------
+
+const MOCK_CATEGORIES: EvaraCategory[] = [
   { id: "1", name: "New Arrivals", slug: "new-arrivals" },
   { id: "2", name: "Luxury Technology", slug: "luxury-technology" },
   { id: "3", name: "Smart Devices", slug: "smart-devices" },
@@ -18,7 +145,7 @@ export const CATEGORIES: EvaraCategory[] = [
   { id: "10", name: "Exclusive Collection", slug: "exclusive" },
 ];
 
-export const PRODUCTS: EvaraProduct[] = [
+const MOCK_PRODUCTS: EvaraProduct[] = [
   {
     id: "prod_001",
     slug: "evara-horizon-watch",
@@ -140,15 +267,4 @@ export const PRODUCTS: EvaraProduct[] = [
   },
 ];
 
-export function getProductBySlug(slug: string): EvaraProduct | undefined {
-  return PRODUCTS.find((p) => p.slug === slug);
-}
 
-export function getProductsByCategory(categorySlug?: string): EvaraProduct[] {
-  if (!categorySlug) return PRODUCTS;
-  return PRODUCTS.filter((p) => p.categorySlug === categorySlug);
-}
-
-export function getFeaturedProducts(): EvaraProduct[] {
-  return PRODUCTS.filter((p) => p.featured);
-}

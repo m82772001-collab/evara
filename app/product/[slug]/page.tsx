@@ -1,24 +1,28 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getProductBySlug, PRODUCTS } from "@/lib/products";
+import { getProductBySlugAsync, getAllProducts } from "@/lib/products";
 import { formatPrice } from "@/lib/utils";
 import { BuyButton } from "@/components/product/BuyButton";
 
-export function generateStaticParams() {
-  return PRODUCTS.map((p) => ({ slug: p.slug }));
+export const revalidate = 60;
+
+export async function generateStaticParams() {
+  const products = await getAllProducts();
+  return products.map((p) => ({ slug: p.slug }));
 }
 
-export default function ProductPage({
+export default async function ProductPage({
   params,
 }: {
   params: { slug: string };
 }) {
-  const product = getProductBySlug(params.slug);
+  const product = await getProductBySlugAsync(params.slug);
   if (!product) notFound();
 
-  const related = PRODUCTS.filter(
-    (p) => p.categorySlug === product.categorySlug && p.id !== product.id
-  ).slice(0, 4);
+  const allProducts = await getAllProducts();
+  const related = allProducts
+    .filter((p) => p.categorySlug === product.categorySlug && p.id !== product.id)
+    .slice(0, 4);
 
   return (
     <div className="min-h-screen bg-evara-black">

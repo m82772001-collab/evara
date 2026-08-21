@@ -25,7 +25,6 @@ Dominant language: **Black + White + Platinum**. Champagne used sparingly.
 - Supabase Auth
 - Stripe Checkout + Webhooks
 - CJ Dropshipping (server-side only)
-- Shopify-ready architecture
 
 ## Getting Started
 
@@ -55,7 +54,6 @@ See `.env.example`. Never commit secrets.
 - [x] Product detail pages
 - [x] Stripe checkout foundation
 - [x] CJ integration stubs (server-side)
-- [x] Shopify integration stubs
 - [x] AI architecture prepared
 - [ ] Live Supabase project + schema
 - [ ] Live Stripe keys + webhook endpoint
